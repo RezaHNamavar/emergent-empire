@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  email     String?  @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  gamePlayers GamePlayer[]
+  bets        Bet[]
+}
+
+model Game {
+  id        String     @id @default(uuid())
+  name      String
+  status    GameStatus @default(LOBBY)
+  settings  Json
+  state     Json?
+  seed      String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  startedAt DateTime?
+  endedAt   DateTime?
+  winnerId  String?
+
+  players GamePlayer[]
+  replays Replay[]
+  bets    Bet[]
+}
+
+model GamePlayer {
+  id       String  @id @default(uuid())
+  gameId   String
+  userId   String?
+  playerId String
+  alias    String
+  color    String
+  isAI     Boolean @default(false)
+  isReady  Boolean @default(false)
+
+  game Game  @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id])
+
+  @@unique([gameId, playerId])
+  @@index([gameId])
+  @@index([userId])
+}
+
+model Replay {
+  id        String   @id @default(uuid())
+  gameId    String
+  data      Json
+  createdAt DateTime @default(now())
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([gameId])
+}
+
+model Bet {
+  id        String    @id @default(uuid())
+  gameId    String
+  userId    String
+  playerId  String
+  amount    Float
+  currency  String    @default("USD")
+  status    BetStatus @default(PENDING)
+  payout    Float?
+  createdAt DateTime  @default(now())
+  resolvedAt DateTime?
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([gameId])
+  @@index([userId])
+}
+
+enum GameStatus {
+  LOBBY
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+enum BetStatus {
+  PENDING
+  WON
+  LOST
+  REFUNDED
+}
